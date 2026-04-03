@@ -1,0 +1,7 @@
+body {
+  margin: 0;
+  background: #050510;
+}
+#root {
+  min-height: 100vh;
+}

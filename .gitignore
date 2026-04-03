@@ -1,0 +1,14 @@
+node_modules/
+.env
+dist/
+dist-ssr/
+*.local
+.vscode/
+
+# Backend specific
+uploads/
+*.log
+
+# Windows specific
+thumbs.db
+desktop.ini

@@ -1,9 +1,9 @@
-import { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
-import { verifyQR } from '../api/api';
+import { verifyQR, manualVerify } from '../api/api';
 import { 
   Camera, ShieldCheck, ShieldAlert, 
-  Clock, ArrowLeft, RefreshCw, Users, Check, X
+  Clock, ArrowLeft, RefreshCw, Users, Check, X, Search
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -11,6 +11,41 @@ export default function ScannerPage() {
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [manualQuery, setManualQuery] = useState('');
+  const lastScannedTextRef = React.useRef(null);
+  const lastScannedTimeRef = React.useRef(0);
+
+  const playSound = (type) => {
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      
+      if (type === 'success') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1760, ctx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.5, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.1);
+      } else {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(150, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(100, ctx.currentTime + 0.3);
+        gain.gain.setValueAtTime(0.5, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.3);
+      }
+    } catch (e) {
+      console.error("Audio error", e);
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -23,14 +58,28 @@ export default function ScannerPage() {
 
   const onScanSuccess = useCallback(async (decodedText) => {
     if (loading) return;
+    
+    // Cooldown/Duplicate prevention
+    const now = Date.now();
+    if (decodedText === lastScannedTextRef.current && (now - lastScannedTimeRef.current) < 3000) {
+      return;
+    }
+    lastScannedTextRef.current = decodedText;
+    lastScannedTimeRef.current = now;
+
     setLoading(true);
     try {
       const { data } = await verifyQR(decodedText);
       setResult({ ...data.data, status: 'success' });
+      playSound('success');
       toast.success(`Access Granted for ${data.data.member_name}!`);
       stopScanner();
     } catch (err) {
+      playSound('error');
       if (err.response?.data?.data) {
+        setResult({ ...err.response.data.data, status: 'error', message: err.response.data.message });
+      } else if (err.response?.data?.status === 'already_checked_in') {
+         // handle warning or already checked in
         setResult({ ...err.response.data.data, status: 'error', message: err.response.data.message });
       } else {
         setResult({ status: 'error', message: err.friendlyMessage || 'Invalid or Malformed QR Code' });
@@ -41,6 +90,28 @@ export default function ScannerPage() {
       setLoading(false);
     }
   }, [loading]);
+
+  const handleManualVerify = async (e) => {
+    e.preventDefault();
+    if (!manualQuery.trim() || loading) return;
+    setLoading(true);
+    try {
+      const { data } = await manualVerify(manualQuery);
+      setResult({ ...data.data, status: 'success' });
+      playSound('success');
+      toast.success(`Access Granted for ${data.data.member_name}!`);
+    } catch (err) {
+      playSound('error');
+      if (err.response?.data?.data) {
+        setResult({ ...err.response.data.data, status: 'error', message: err.response.data.message });
+      } else {
+        setResult({ status: 'error', message: err.friendlyMessage || 'Participant Not Found' });
+      }
+      toast.error('Access Denied');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const startScanner = () => {
     setScanning(true);
@@ -86,12 +157,31 @@ export default function ScannerPage() {
               </div>
             </div>
             <h2 className="display-text" style={{ fontSize: '1.5rem', marginBottom: '1rem' }}>Ready to verify?</h2>
-            <p style={{ color: 'var(--text-muted)', marginBottom: '2.5rem', lineHeight: 1.6 }}>
+            <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem', lineHeight: 1.6 }}>
               Place the participant's unique QR code within the camera frame for instant individual verification.
             </p>
-            <button className="btn btn-primary" onClick={startScanner} style={{ padding: '1rem 3rem', borderRadius: '99px' }}>
+            <button className="btn btn-primary" onClick={startScanner} style={{ padding: '1rem 3rem', borderRadius: '99px', marginBottom: '2rem' }}>
                Open Entry Scanner
             </button>
+
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: '2rem', marginTop: '1rem' }}>
+               <h3 style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: '1rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Manual Entry Fallback</h3>
+               <form onSubmit={handleManualVerify} style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                 <div className="search-bar" style={{ margin: 0, flex: 1, maxWidth: '250px', background: 'rgba(255,255,255,0.05)', borderRadius: '99px' }}>
+                    <Search size={16} />
+                    <input 
+                       type="text" 
+                       placeholder="Enter Name or Team..." 
+                       value={manualQuery}
+                       onChange={e => setManualQuery(e.target.value)}
+                       style={{ fontSize: '0.9rem' }}
+                    />
+                 </div>
+                 <button type="submit" className="btn btn-ghost" disabled={!manualQuery.trim() || loading} style={{ borderRadius: '99px', background: 'rgba(255,255,255,0.1)' }}>
+                    Verify
+                 </button>
+               </form>
+            </div>
           </div>
         )}
 
@@ -169,7 +259,7 @@ export default function ScannerPage() {
                   </div>
                 )}
 
-                <button className="btn btn-primary btn-full" onClick={startScanner} style={{ marginTop: '2.5rem', borderRadius: '99px' }}>
+                <button className="btn btn-primary btn-full" onClick={() => { startScanner(); setManualQuery(''); setResult(null); }} style={{ marginTop: '2.5rem', borderRadius: '99px' }}>
                    <RefreshCw size={18} /> Verify Next Participant
                 </button>
               </div>
@@ -177,7 +267,7 @@ export default function ScannerPage() {
 
             {result.status === 'error' && (
               <div style={{ padding: '2rem 1.5rem', textAlign: 'center' }}>
-                 <button className="btn btn-primary btn-full" onClick={startScanner} style={{ marginTop: '1rem', borderRadius: '99px' }}>
+                 <button className="btn btn-primary btn-full" onClick={() => { startScanner(); setManualQuery(''); setResult(null); }} style={{ marginTop: '1rem', borderRadius: '99px' }}>
                    Try Again
                 </button>
               </div>

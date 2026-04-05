@@ -9,12 +9,18 @@ import { Zap, QrCode, LayoutDashboard, Camera, LogOut } from 'lucide-react';
 import './App.css';
 
 // 🔒 Protected Route Component
-function ProtectedRoute({ children }) {
+function ProtectedRoute({ children, reqAdmin = false }) {
   const isAdmin = localStorage.getItem('adminToken') === 'true';
+  const username = localStorage.getItem('adminUsername');
   const location = useLocation();
 
   if (!isAdmin) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  // If path requires full admin, check username
+  if (reqAdmin && username !== 'rkdemy' && username !== 'admin') {
+    return <Navigate to="/scan" replace />;
   }
 
   return children;
@@ -75,9 +81,11 @@ function App() {
             <NavLink to="/scan" className="nav-link">
               <Camera size={18} /> <span>Scanner</span>
             </NavLink>
-            <NavLink to="/admin" className="nav-link">
-              <LayoutDashboard size={18} /> <span>Admin</span>
-            </NavLink>
+            {(!isLoggedIn || (localStorage.getItem('adminUsername') === 'admin' || localStorage.getItem('adminUsername') === 'rkdemy')) && (
+               <NavLink to="/admin" className="nav-link">
+                 <LayoutDashboard size={18} /> <span>Admin</span>
+               </NavLink>
+            )}
             {isLoggedIn && (
               <button 
                 onClick={logout} 
@@ -105,7 +113,7 @@ function App() {
             <Route 
               path="/admin" 
               element={
-                <ProtectedRoute>
+                <ProtectedRoute reqAdmin={true}>
                   <AdminPage />
                 </ProtectedRoute>
               } 

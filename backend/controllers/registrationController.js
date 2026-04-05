@@ -122,7 +122,8 @@ const getAllTeams = async (req, res) => {
   try {
     const { search } = req.query;
     let query = `
-      SELECT t.*, GROUP_CONCAT(m.member_name ORDER BY m.id SEPARATOR ', ') AS member_names,
+      SELECT t.*, t.id AS team_number, CEIL(t.id / 10) AS problem_statement,
+             GROUP_CONCAT(m.member_name ORDER BY m.id SEPARATOR ', ') AS member_names,
              COUNT(m.id) AS member_count,
              SUM(CASE WHEN m.is_checked_in = 1 THEN 1 ELSE 0 END) AS check_in_count
       FROM teams t
@@ -135,7 +136,7 @@ const getAllTeams = async (req, res) => {
       params.push(`%${search}%`, `%${search}%`);
     }
 
-    query += ' GROUP BY t.id ORDER BY t.created_at DESC';
+    query += ' GROUP BY t.id ORDER BY t.id ASC';
 
     const [teams] = await pool.execute(query, params);
     return res.json({ success: true, data: teams });

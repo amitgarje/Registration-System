@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getStats, getScanLogs, getAllTeams, resetCheckIn, deleteTeam } from '../api/api';
+import { getStats, getScanLogs, getAllTeams, resetCheckIn, deleteTeam, exportCSVUrl } from '../api/api';
 import {
   LayoutDashboard, RefreshCw, Search, Users, CheckCircle,
-  Clock, Trash2, RotateCcw, Activity, UserCheck, XCircle, Check
+  Clock, Trash2, RotateCcw, Activity, UserCheck, XCircle, Check, Download
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -93,9 +93,14 @@ export default function AdminPage() {
             Monitor individual participant check-ins and team roster arrivals.
           </p>
         </div>
-        <button className="btn btn-ghost btn-sm" onClick={refresh} style={{ borderRadius: '99px' }}>
-          <RefreshCw size={14} /> Sync Data
-        </button>
+        <div style={{ display: 'flex', gap: '1rem' }}>
+          <a href={exportCSVUrl()} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" style={{ borderRadius: '99px', textDecoration: 'none' }}>
+            <Download size={14} /> Export CSV
+          </a>
+          <button className="btn btn-ghost btn-sm" onClick={refresh} style={{ borderRadius: '99px' }}>
+            <RefreshCw size={14} /> Sync Data
+          </button>
+        </div>
       </div>
 
       <div className="stats-grid">
@@ -163,8 +168,20 @@ export default function AdminPage() {
                   teams.map((team, idx) => (
                     <tr key={team.team_id} style={{ animationDelay: `${idx * 0.05}s` }} className="animate-fade">
                       <td>
-                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '0.02em' }}>{team.team_name}</div>
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>UUID: {team.team_id.slice(0, 8)}...</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.25rem' }}>
+                           <span className="hero-badge" style={{ padding: '2px 6px', fontSize: '0.65rem' }}>TEAM {team.team_number}</span>
+                           {team.problem_statement > 0 && team.problem_statement <= 4 ? (
+                              <span className="hero-badge" style={{ padding: '2px 6px', fontSize: '0.65rem', background: 'rgba(56, 189, 248, 0.1)', color: '#38bdf8', borderColor: '#38bdf8' }}>
+                                 PS-{team.problem_statement}
+                              </span>
+                           ) : (
+                              <span className="hero-badge" style={{ padding: '2px 6px', fontSize: '0.65rem', background: 'rgba(255, 255, 255, 0.1)', color: '#fff', borderColor: '#fff' }}>
+                                 PS-X
+                              </span>
+                           )}
+                        </div>
+                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '0.02em', fontSize: '1.05rem' }}>{team.team_name}</div>
+                        <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Seating: Row {team.problem_statement || 'X'}, Bench {team.team_number % 10 === 0 ? 10 : team.team_number % 10}</div>
                       </td>
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column' }}>

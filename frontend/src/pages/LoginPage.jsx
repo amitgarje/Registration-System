@@ -24,7 +24,8 @@ const LoginPage = () => {
             const { data } = await loginAdmin(username, password);
             if (data.success) {
                 localStorage.setItem('adminToken', 'true');
-                toast.success('Login Successful! Welcome, Admin.');
+                localStorage.setItem('adminUsername', data.data.username || username);
+                toast.success(`Login Successful! Welcome, ${data.data.username || username}.`);
                 navigate(from, { replace: true });
             }
         } catch (err) {

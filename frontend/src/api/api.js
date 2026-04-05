@@ -37,4 +37,8 @@ export const resetCheckIn = (team_id) =>
 export const deleteTeam = (team_id) =>
   api.delete(`/api/admin/team/${team_id}`);
 
+export const manualVerify = (fallback_query) =>
+  api.post('/api/verify/manual', { fallback_query });
+export const exportCSVUrl = () => `${BASE_URL}/api/admin/export`;
+
 export default api;

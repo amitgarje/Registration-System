@@ -85,4 +85,31 @@ const deleteTeam = async (req, res) => {
   }
 };
 
-module.exports = { getStats, getScanLogs, resetCheckIn, deleteTeam };
+// Export checked-in attendees to CSV
+const exportCSV = async (req, res) => {
+  try {
+    const [members] = await pool.query(`
+      SELECT m.member_id, m.member_name, m.is_leader, m.is_checked_in, t.team_name, t.email, t.phone
+      FROM members m
+      JOIN teams t ON m.team_id = t.team_id
+      ORDER BY m.is_checked_in DESC, t.team_name ASC
+    `);
+
+    let csv = 'ID,Name,Team Name,Email,Phone,Leader,Checked In\\n';
+    members.forEach(m => {
+      // Escape quotes
+      const name = m.member_name.replace(/"/g, '""');
+      const team = m.team_name.replace(/"/g, '""');
+      csv += `"${m.member_id}","${name}","${team}","${m.email}","${m.phone}","${m.is_leader ? 'Yes' : 'No'}","${m.is_checked_in ? 'Yes' : 'No'}"\\n`;
+    });
+
+    res.header('Content-Type', 'text/csv');
+    res.attachment('hackathon_participants.csv');
+    return res.send(csv);
+  } catch (err) {
+    console.error('CSV Export error:', err);
+    return res.status(500).json({ success: false, message: 'Error exporting CSV.' });
+  }
+};
+
+module.exports = { getStats, getScanLogs, resetCheckIn, deleteTeam, exportCSV };

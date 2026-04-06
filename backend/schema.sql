@@ -5,6 +5,7 @@
 DROP DATABASE IF EXISTS quantum_hacks_db;
 CREATE DATABASE quantum_hacks_db;
 USE quantum_hacks_db;
+USE railway;
 
 -- Teams Table (Now acts as a grouping entity)
 CREATE TABLE teams (
@@ -58,3 +59,5 @@ CREATE TABLE admins (
 
 -- Initialize default admin
 INSERT INTO admins (username, password) VALUES ('rkdemy', '101236');
+
+SHOW TABLES;
